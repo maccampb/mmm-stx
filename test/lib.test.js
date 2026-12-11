@@ -1,5 +1,5 @@
 /**
- * MMM-stx V0.2.0 - unit tests for units, geo, config, parse, table,
+ * MMM-stx V0.2.1 - unit tests for units, geo, config, parse, table,
  * reference and rows.
  */
 "use strict";

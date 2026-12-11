@@ -1,5 +1,5 @@
 /**
- * MMM-stx V0.2.0 - StratuxService tests with a fake clock and fake sockets.
+ * MMM-stx V0.2.1 - StratuxService tests with a fake clock and fake sockets.
  */
 "use strict";
 
@@ -313,4 +313,172 @@ test("service: stop() during connecting closes both sockets and nothing reconnec
   for (const w of FakeWebSocket.instances) { w.emit("error", new Error("late")); w.emit("close"); }
   clock.advance(120_000);
   assert.equal(FakeWebSocket.instances.length, created, "no reconnect after stop");
+});
+
+/**
+ * Keep /situation alive while time passes, so only /traffic is silent.
+ * @param {FakeClock} clock Clock.
+ * @param {number} ms Milliseconds to advance, in 5 s steps.
+ */
+function situationOnly(clock, ms) {
+  for (let t = 0; t < ms; t += 5000) {
+    clock.advance(5000);
+    FakeWebSocket.latest("situation").receive(JSON.stringify(json("situation.json")));
+  }
+}
+
+/** @returns {Promise<void>} Resolves after pending promise callbacks run. */
+const flush = () => new Promise((r) => setImmediate(r));
+
+test("traffic stall: silent /traffic while Stratux tracks targets is reconnected", async () => {
+  const logs = [];
+  const urls = [];
+  const fetchJson = async (u) => { urls.push(u); return { Version: "0.5.0", ES_traffic_targets_tracking: 9, UAT_traffic_targets_tracking: 0 }; };
+  const { svc, clock } = setup({}, fetchJson, logs);
+  svc.start();
+  goOnline(clock);
+  await flush();
+  urls.length = 0;
+  const tr = FakeWebSocket.latest("traffic");
+  const sit = FakeWebSocket.latest("situation");
+  situationOnly(clock, 55000);
+  await flush();
+  assert.equal(urls.length, 0, "no check before 60 s of silence");
+  situationOnly(clock, 10000);
+  await flush();
+  assert.deepEqual(urls, ["http://stx.test:8080/getStatus"]);
+  assert.equal(tr.terminated, true, "stalled /traffic dropped");
+  assert.equal(sit.terminated, false, "/situation left alone");
+  assert.ok(logs.some((l) => /^traffic: no data for \d+ s while Stratux tracks 9 targets, reconnecting$/.test(l)), JSON.stringify(logs));
+  assert.ok(logs.includes("traffic: closed"), "close is logged");
+  clock.advance(1000);
+  assert.notEqual(FakeWebSocket.latest("traffic"), tr, "/traffic reconnects");
+  svc.stop();
+});
+
+test("traffic stall: no reconnect when Stratux tracks nothing; checks are rate-limited", async () => {
+  const logs = [];
+  let calls = 0;
+  const fetchJson = async () => { calls++; return { ES_traffic_targets_tracking: 0, UAT_traffic_targets_tracking: 0 }; };
+  const { svc, clock } = setup({}, fetchJson, logs);
+  svc.start();
+  goOnline(clock);
+  await flush();
+  calls = 0;
+  const tr = FakeWebSocket.latest("traffic");
+  for (let i = 0; i < 26; i++) { situationOnly(clock, 5000); await flush(); }
+  assert.equal(tr.terminated, false, "an empty sky is normal");
+  assert.equal(calls, 2, "one check per 60 s of silence");
+  svc.stop();
+});
+
+test("traffic stall: messages on /traffic prevent the check; a failed check only logs", async () => {
+  const logs = [];
+  let fail = false;
+  let calls = 0;
+  const fetchJson = async () => { calls++; if (fail) throw new Error("nope"); return { ES_traffic_targets_tracking: 3 }; };
+  const { svc, clock } = setup({}, fetchJson, logs);
+  svc.start();
+  goOnline(clock);
+  await flush();
+  calls = 0;
+  const tr = FakeWebSocket.latest("traffic");
+  const msg = lines("traffic.jsonl")[0];
+  for (let i = 0; i < 30; i++) { situationOnly(clock, 5000); tr.receive(msg); await flush(); }
+  assert.equal(calls, 0, "flowing /traffic is never checked");
+  fail = true;
+  situationOnly(clock, 65000);
+  await flush();
+  assert.equal(calls, 1);
+  assert.equal(tr.terminated, false);
+  assert.ok(logs.includes("traffic check failed: nope"), JSON.stringify(logs));
+  svc.stop();
+});
+
+test("traffic stall: no check without a fetcher or while /situation is down", async () => {
+  const { svc, clock } = setup();
+  svc.start();
+  goOnline(clock);
+  const tr = FakeWebSocket.latest("traffic");
+  situationOnly(clock, 120000);
+  assert.equal(tr.terminated, false, "without fetchJson the check is skipped");
+  svc.stop();
+
+  let calls = 0;
+  const s2 = setup({}, async () => { calls++; return { ES_traffic_targets_tracking: 5 }; });
+  s2.svc.start();
+  FakeWebSocket.latest("traffic").open();
+  s2.clock.advance(120000);
+  await flush();
+  assert.equal(calls, 0, "situation never opened: no check");
+  s2.svc.stop();
+});
+
+test("socket close is logged with its code", () => {
+  const logs = [];
+  const { svc, clock } = setup({}, undefined, logs);
+  svc.start();
+  goOnline(clock);
+  FakeWebSocket.latest("situation").emit("close", 1006);
+  assert.ok(logs.includes("situation: closed (code 1006)"), JSON.stringify(logs));
+  clock.advance(1000);
+  FakeWebSocket.latest("situation").fail();
+  assert.equal(logs.filter((l) => l.includes("closed")).length, 1, "a failed connect attempt logs only its error");
+  svc.stop();
+  assert.equal(logs.filter((l) => l.includes("closed")).length, 1, "stop() does not log closes");
+});
+
+test("traffic stall: repeated reconnects with no traffic back off, and traffic resets the backoff", async () => {
+  const logs = [];
+  const fetchJson = async () => ({ ES_traffic_targets_tracking: 2 });
+  const { svc, clock } = setup({}, fetchJson, logs);
+  svc.start();
+  goOnline(clock);
+  await flush();
+  const reconnectTimes = [];
+  const start = clock.t;
+  const first = FakeWebSocket.latest("traffic");
+  for (let i = 0; i < 160; i++) {
+    situationOnly(clock, 5000);
+    await flush();
+    const tr = FakeWebSocket.latest("traffic");
+    if (tr !== first && !tr.opened) {
+      tr.opened = true;
+      reconnectTimes.push(clock.t - start);
+      tr.open();
+    }
+  }
+  // 800 s of silence: stall reconnects near 60, 180, 420 s (wait 60, 120, 240 s), then not again before 900 s.
+  assert.equal(reconnectTimes.length, 3, JSON.stringify(reconnectTimes));
+  const gaps = reconnectTimes.map((t, i) => t - (i ? reconnectTimes[i - 1] : 0));
+  assert.ok(gaps[1] > 1.8 * gaps[0] && gaps[2] > 1.8 * gaps[1], `gaps grow: ${gaps}`);
+  FakeWebSocket.latest("traffic").receive(lines("traffic.jsonl")[0]);
+  assert.equal(svc.stallStrikes, 0, "a /traffic message resets the backoff");
+  svc.stop();
+});
+
+test("traffic stall: a check that never settles is abandoned after 60 s", async () => {
+  const logs = [];
+  let calls = -1;
+  const fetchJson = () => {
+    calls++;
+    if (calls < 1) return Promise.resolve({ Version: "0.5.0" });
+    return calls === 1 ? new Promise(() => {}) : Promise.resolve({ ES_traffic_targets_tracking: 4 });
+  };
+  const { svc, clock } = setup({}, fetchJson, logs);
+  svc.start();
+  FakeWebSocket.latest("traffic").open();
+  FakeWebSocket.latest("situation").open();
+  clock.advance(1000);
+  await flush();
+  assert.equal(calls, 0, "only the version check so far");
+  const tr = FakeWebSocket.latest("traffic");
+  situationOnly(clock, 65000);
+  await flush();
+  assert.equal(calls, 1, "first check hangs");
+  situationOnly(clock, 65000);
+  await flush();
+  assert.equal(calls, 2, "hung check abandoned, a new one runs");
+  assert.equal(tr.terminated, true, "and the stall is still recovered");
+  svc.stop();
 });

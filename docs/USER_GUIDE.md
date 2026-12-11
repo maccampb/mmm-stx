@@ -1,6 +1,6 @@
 # MMM-stx user guide
 
-Version: V0.2.0
+Version: V0.2.1
 
 ## What it does
 
@@ -140,7 +140,15 @@ Keep `ipWhitelist` in MagicMirror's `config.js` limited to your own devices
 - *Stratux offline*: check the host from the MagicMirror machine
   (`curl http://<host>/getStatus`).
 - *"from home" when GPS should work*: check Stratux GPS status page.
-- MagicMirror logs are prefixed `[MMM-stx]`.
+- *"No aircraft" while the Stratux Traffic page lists aircraft*: the module
+  reconnects `/traffic` by itself after 60 s of silence if Stratux reports
+  tracked targets; the log shows `traffic: no data for N s while Stratux
+  tracks M targets, reconnecting`. If it keeps happening, check the network
+  between the Pi and the Stratux.
+- MagicMirror logs are prefixed `[MMM-stx]`. Under pm2 they are in
+  `~/.pm2/logs/<name>-out.log` and `<name>-error.log` (`pm2 ls` shows the
+  name): `grep -i MMM-stx ~/.pm2/logs/*.log | tail -100`. Socket closes are
+  logged as `traffic: closed (code N)` / `situation: closed (code N)`.
 - Only one Stratux connection per MagicMirror: with several MMM-stx
   instances the most recent config wins.
 

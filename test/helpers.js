@@ -1,5 +1,5 @@
 /**
- * MMM-stx V0.2.0 - shared test helpers: fixtures, fake clock, fake WebSocket.
+ * MMM-stx V0.2.1 - shared test helpers: fixtures, fake clock, fake WebSocket.
  */
 "use strict";
 

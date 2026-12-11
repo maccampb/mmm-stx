@@ -1,6 +1,6 @@
 {
   "name": "mmm-stx",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MagicMirror² module: live ADS-B flight list from a Stratux receiver",
   "main": "MMM-stx.js",
   "license": "MIT",

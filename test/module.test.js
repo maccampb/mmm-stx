@@ -1,5 +1,5 @@
 /**
- * MMM-stx V0.2.0 - browser module tests: getDom is run against a tiny DOM
+ * MMM-stx V0.2.1 - browser module tests: getDom is run against a tiny DOM
  * stub (MagicMirror's `Module` and the browser `document` do not exist in
  * Node). Checks the states, the merged "no position" cell, and that
  * hostile text is only ever set as textContent.

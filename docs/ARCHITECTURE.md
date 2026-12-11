@@ -1,6 +1,6 @@
 # MMM-stx architecture
 
-Version: V0.2.0
+Version: V0.2.1
 
 ```
 Stratux ──ws /traffic───┐
@@ -33,8 +33,25 @@ MMM-stx.js (browser): builds DOM with textContent only
 - **Two sockets.** `/traffic` sends one message per target update (about 13/s
   for 6 targets); `/situation` carries ownship GPS and arrives several times a
   second, so it doubles as the link heartbeat. `/traffic` can legitimately be
-  silent, so its silence is not treated as failure. Silent `/situation` for
-  `livenessSeconds` terminates both sockets (catches half-open TCP).
+  silent, so its silence alone is not treated as failure. Silent `/situation`
+  for `livenessSeconds` terminates both sockets (catches half-open TCP).
+- **`/traffic` stall check.** In the field the screen showed "No aircraft"
+  for hours while `/situation` flowed and Stratux tracked 9 targets, with no
+  errors or reconnects logged; a restart fixed it. Most likely `/traffic`
+  stayed open but stopped delivering (inferred from the log, not observed
+  directly; the reconnect log line below will confirm it next time). Stratux
+  re-sends every tracked target (a capture showed one re-sent at Age 58 s),
+  so "tracking > 0" with 60 s of `/traffic` silence should not happen on a
+  healthy link. Now, after 60 s
+  of `/traffic` silence with `/situation` open, the service GETs
+  `/getStatus`; if `ES_traffic_targets_tracking + UAT_traffic_targets_tracking`
+  is above 0 and `/traffic` is still silent, only `/traffic` is terminated and
+  reconnects. At most one check per 60 s; a failed check is logged and changes
+  nothing; a check still pending after 60 s is abandoned. If Stratux ever
+  counts targets it does not send, each stall reconnect that brings no
+  traffic doubles the wait (60 s up to 32 min), and the first `/traffic`
+  message resets it. `fetchJson` has an overall deadline as well as an idle
+  timeout. A close of an established socket is logged with its code.
 - **Reconnect.** Per-stream, one timer at most (error and close both fire),
   backoff 1 s doubling to 30 s, reset on successful open. `stop()` clears all.
 - **Reference point.** GPS from `/situation` is preferred; fixed
@@ -104,7 +121,7 @@ data cannot slip back in unnoticed.
 - Ages use a monotonic clock (`node_helper.js`), so an NTP step on a Pi
   without an RTC does not age every target at once.
 
-## Not covered in v0.2.0
+## Not covered in v0.2.1
 
 Behaviour of a real Stratux with no GPS fix (simulated only); rendering on the
 Pi's Electron; UAT-specific handling; radar view (planned).

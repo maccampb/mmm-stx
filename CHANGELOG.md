@@ -1,5 +1,34 @@
 # Changelog
 
+## V0.2.1 - 2026-12-11
+
+- Why: the mirror showed "No aircraft 0/0" for about 6.5 hours while
+  `/situation` kept flowing and Stratux tracked 9 targets; the log showed no
+  errors or reconnects, and a MagicMirror restart fixed it. Most likely the
+  `/traffic` WebSocket stayed open but stopped delivering (inferred, not
+  observed; the new reconnect log line will confirm it if it recurs).
+- `/traffic` stall check (`lib/service.js` `checkTrafficStall`): after 60 s of
+  `/traffic` silence with `/situation` open, GET `/getStatus`; if
+  `ES_traffic_targets_tracking + UAT_traffic_targets_tracking` > 0, terminate
+  `/traffic` only and let it reconnect, with a log line. At most one check per
+  60 s; failures are logged only. An empty sky does not cause reconnects.
+- Stall backoff: each stall reconnect that brings no traffic doubles the wait
+  (60 s up to 32 min); the first `/traffic` message resets it. Guards against
+  a reconnect loop if Stratux counts targets it never sends.
+- A stall check still pending after 60 s is abandoned, so a hung `/getStatus`
+  cannot switch the check off.
+- `lib/http.js` `fetchJson`: overall deadline in addition to the idle
+  timeout (a server trickling bytes could hang it).
+- A close of an established socket is now logged (`<stream>: closed (code
+  N)`); previously only the following reconnect was visible. Failed connect
+  attempts still log only their error.
+- Tests: stall reconnect, empty sky, rate limit, flowing traffic, failed
+  check, no fetcher / `/situation` down, close logging, stall backoff,
+  abandoned check, `fetchJson` deadline (70 tests).
+- Code review (medium) found the reconnect-loop and hung-check issues; both
+  fixed above.
+- Docs: architecture decision, user guide troubleshooting and pm2 log location.
+
 ## V0.2.0 - 2026-12-11
 
 - Public release. The history starts here as a single commit; the entries

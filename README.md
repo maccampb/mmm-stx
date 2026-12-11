@@ -3,7 +3,7 @@
 MagicMirror² module that shows live ADS-B traffic from a
 [Stratux](https://github.com/stratux/stratux) receiver as a flight list.
 
-Version: V0.2.0 · License: MIT · Node >= 20.17
+Version: V0.2.1 · License: MIT · Node >= 20.17
 
 | Flight | Alt ft | Spd kt | TRK | VS ft/min | Dist nm | BRG |
 |---|---|---|---|---|---|---|

@@ -1,5 +1,5 @@
 /**
- * MMM-stx V0.2.0 - MagicMirror module: live flight list from a Stratux.
+ * MMM-stx V0.2.1 - MagicMirror module: live flight list from a Stratux.
  *
  * Browser side only builds DOM from display-ready rows sent by node_helper.
  * All text is inserted with textContent (callsigns come off the air).

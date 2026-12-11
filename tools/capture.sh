@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # capture.sh - capture sample data from a Stratux for MMM-stx test fixtures.
-# Version: V0.2.0
+# Version: V0.2.1
 #
 # Usage: tools/capture.sh <stratux-host> [seconds]   (default 30 seconds)
 # Output: captures/<timestamp>/ (gitignored: contains your GPS position)

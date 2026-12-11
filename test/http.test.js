@@ -1,5 +1,5 @@
 /**
- * MMM-stx V0.2.0 - fetchJson tests against the mock Stratux HTTP endpoint.
+ * MMM-stx V0.2.1 - fetchJson tests against the mock Stratux HTTP endpoint.
  */
 "use strict";
 
@@ -47,5 +47,25 @@ test("fetchJson: oversize body and timeout are rejected", async () => {
     big.closeAllConnections();
     slow.closeAllConnections();
     await Promise.all([new Promise((r) => big.close(r)), new Promise((r) => slow.close(r))]);
+  }
+});
+
+test("fetchJson: a server trickling bytes hits the overall deadline", async () => {
+  const http = require("node:http");
+  const timers = [];
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.write("{");
+    timers.push(setInterval(() => res.write(" "), 50));
+  });
+  await new Promise((r) => server.listen(0, r));
+  try {
+    const t0 = Date.now();
+    await assert.rejects(fetchJson(`http://127.0.0.1:${server.address().port}/x`, 300), /timeout|aborted/);
+    assert.ok(Date.now() - t0 < 2000, "bounded by the deadline, not the idle timeout");
+  } finally {
+    timers.forEach(clearInterval);
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
   }
 });

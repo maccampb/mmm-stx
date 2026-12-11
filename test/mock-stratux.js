@@ -1,5 +1,5 @@
 /**
- * MMM-stx V0.2.0 - mock Stratux server for tests and local development.
+ * MMM-stx V0.2.1 - mock Stratux server for tests and local development.
  *
  * Serves /traffic and /situation WebSockets like a real Stratux and replays
  * (or generates) messages. Usage as a script:

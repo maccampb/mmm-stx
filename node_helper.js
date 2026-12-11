@@ -1,5 +1,5 @@
 /**
- * MMM-stx V0.2.0 - MagicMirror node_helper.
+ * MMM-stx V0.2.1 - MagicMirror node_helper.
  *
  * Thin wrapper: validates the config sent by the browser module and runs a
  * StratuxService. One Stratux connection per MagicMirror process; if several

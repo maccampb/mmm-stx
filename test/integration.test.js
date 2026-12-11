@@ -1,5 +1,5 @@
 /**
- * MMM-stx V0.2.0 - end-to-end test: real `ws` client against the mock Stratux.
+ * MMM-stx V0.2.1 - end-to-end test: real `ws` client against the mock Stratux.
  */
 "use strict";
 

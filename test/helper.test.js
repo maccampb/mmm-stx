@@ -1,5 +1,5 @@
 /**
- * MMM-stx V0.2.0 - node_helper wiring tests (MagicMirror's NodeHelper is
+ * MMM-stx V0.2.1 - node_helper wiring tests (MagicMirror's NodeHelper is
  * stubbed because it only exists inside a MagicMirror install).
  */
 "use strict";
