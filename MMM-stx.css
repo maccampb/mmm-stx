@@ -1,0 +1,14 @@
+/* MMM-stx V0.2.0 */
+.stx-table { border-collapse: collapse; }
+.stx-table th, .stx-table td { padding: 0 0.6em; text-align: right; white-space: nowrap; }
+.stx-table th.stx-callsign, .stx-table td.stx-callsign { text-align: left; }
+.stx-table td.stx-callsign { color: #fff; }
+.stx-extrapolated td { opacity: 0.6; }
+.stx-dim td { opacity: 0.45; }
+.stx-msg { padding: 0.2em 0; }
+.stx-error { color: #f66; }
+.stx-foot { margin-top: 0.4em; }
+.stx-table th:last-child, .stx-table td:last-child { padding-right: 0; }
+.stx-table th.stx-bearing, .stx-table th.stx-track { text-align: left; }
+.stx-warn { color: #fa0; }
+.stx-nopos { text-align: right; font-style: italic; }
